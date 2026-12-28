@@ -1,0 +1,36 @@
+{
+  "general": {
+    "enabled": true,
+    "debug": false
+  },
+  "traders": {
+    "includeModded": true,
+    "ignoreLocked": false,
+    "loyaltyBonusPercentPerLevel": 15,
+    "reservedPercentPerLevel": 30,
+    "excluded": []
+  },
+  "currency": {
+    "valuation": "gameRate"
+  },
+  "flea": {
+    "enabled": true,
+    "ignoreLevelRequirement": false,
+    "applyTax": true,
+    "addReputation": true,
+    "percentileLow": 40,
+    "percentileHigh": 60,
+    "pricePercent": 100,
+    "requiredMarginPercent": 25
+  },
+  "exchange": {
+    "sellCurrency": true,
+    "buyCurrency": true,
+    "buyRatePercent": 100
+  },
+  "fee": {
+    "percent": 2.5,
+    "fleaSurchargePercent": 30,
+    "fleaSurchargePercentPerLevel": 5
+  }
+}

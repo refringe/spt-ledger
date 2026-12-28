@@ -1,0 +1,42 @@
+@using SPTarkov.Server.Web.Layout
+@inherits LayoutComponentBase
+@layout BaseMudBlazorLayout
+@inject ConfigService ConfigService
+@inject LedgerPlugin Plugin
+@inject ISnackbar Snackbar
+
+<PageTitle>Ledger</PageTitle>
+
+<div class="spt-page pa-4">
+    <MudGrid Justify="Justify.Center">
+        <MudItem xs="12" sm="12" md="11" lg="10">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+                <MudImage Src="/Ledger/Thumbnail.png" Height="32" Class="mr-2" />
+                <MudText Typo="Typo.h5">Ledger</MudText>
+                <MudSpacer />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Save"
+                           OnClick="SaveConfig">
+                    Save
+                </MudButton>
+            </MudStack>
+        </MudItem>
+    </MudGrid>
+    @Body
+</div>
+
+@code {
+    private async Task SaveConfig()
+    {
+        try
+        {
+            await ConfigService.SaveAsync();
+            Plugin.ApplyConfig();
+            Snackbar.Add("Configuration saved and applied.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to save: {ex.Message}", Severity.Error);
+        }
+    }
+}

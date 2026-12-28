@@ -1,0 +1,249 @@
+@page "/ledger"
+@layout Ledger.Web.Layouts.MainLayout
+@using SPTarkov.Server.Core.Models.Enums
+
+@inject ConfigService ConfigService
+@inject LedgerTrader LedgerTrader
+
+<MudGrid Justify="Justify.Center">
+    <MudItem xs="12" sm="12" md="11" lg="10">
+        <MudExpansionPanels MultiExpansion="true">
+
+            @* General *@
+            <MudExpansionPanel Text="General" Expanded="true">
+                <MudStack Spacing="1" Class="pa-2">
+                    <MudSwitch @bind-Value="Config.General.Enabled"
+                               Label="Enabled"
+                               Color="Color.Primary" />
+                    <MudText Typo="Typo.body2" Class="mb-3" Style="color: var(--mud-palette-text-secondary);">
+                        When off, Ledger stays in the trader list but buys and sells nothing.
+                    </MudText>
+
+                    <MudSwitch @bind-Value="Config.General.Debug"
+                               Label="Debug Logging"
+                               Color="Color.Primary" />
+                    <MudText Typo="Typo.body2" Class="mb-3" Style="color: var(--mud-palette-text-secondary);">
+                        Log where every sold item went and what it paid to the server console.
+                    </MudText>
+
+                    <MudNumericField @bind-Value="Config.Fee.Percent"
+                                     Label="Ledger's Fee (percent)"
+                                     HelperText="Taken from the payout of every item Ledger sells for you. Currency exchange is exempt. The trader's loyalty still counts the full sale."
+                                     Variant="Variant.Outlined"
+                                     Immediate="true"
+                                     Min="0" Max="50" Step="0.5" />
+
+                    <MudNumericField @bind-Value="Config.Fee.FleaSurchargePercent"
+                                     Label="Flea Surcharge (percent)"
+                                     Disabled="@(!Config.Flea.Enabled)"
+                                     HelperText="Added to Ledger's fee on a flea market sale when a trader other than Fence would have bought the item. 0 turns it off."
+                                     Variant="Variant.Outlined"
+                                     Immediate="true"
+                                     Min="0" Max="100" Step="5" />
+                    <MudNumericField @bind-Value="Config.Fee.FleaSurchargePercentPerLevel"
+                                     Label="Flea Surcharge Per Loyalty Level (percent)"
+                                     Disabled="@(!Config.Flea.Enabled)"
+                                     HelperText="Added again for every loyalty level you have still to gain with that trader, so the flea market pays less while a trader needs your sales. Ledger's total fee on a flea sale never exceeds 95 percent."
+                                     Variant="Variant.Outlined"
+                                     Immediate="true"
+                                     Min="0" Max="100" Step="5" />
+                </MudStack>
+            </MudExpansionPanel>
+
+            @* Traders *@
+            <MudExpansionPanel Text="Traders" Expanded="true">
+                <MudStack Spacing="1" Class="pa-2">
+                    <MudText Typo="Typo.body2" Class="mb-2" Style="color: var(--mud-palette-text-secondary);">
+                        Ledger passes each item to whichever of these traders pays the most for it. The sale counts toward that trader's loyalty, exactly as if you had sold it to them yourself.
+                    </MudText>
+
+                    @foreach (var trader in LedgerTrader.GetAllBuyingTraders())
+                    {
+                        var traderId = trader.Base.Id.ToString();
+                        var isFence = trader.Base.Id == Traders.FENCE;
+                        var isModded = !LedgerTrader.IsVanilla(trader.Base.Id);
+                        <MudSwitch T="bool"
+                                   Value="@IsTraderUsed(traderId, isFence, isModded)"
+                                   ValueChanged="@(used => SetTraderUsed(traderId, used))"
+                                   Disabled="@(isFence || (isModded && !Config.Traders.IncludeModded))"
+                                   Label="@TraderLabel(trader.Base, isFence, isModded)"
+                                   Color="Color.Primary" />
+                    }
+
+                    <MudDivider Class="my-2" />
+
+                    <MudSwitch @bind-Value="Config.Traders.IncludeModded"
+                               Label="Use Traders Added By Other Mods"
+                               Color="Color.Primary" />
+                    <MudText Typo="Typo.body2" Class="mb-3" Style="color: var(--mud-palette-text-secondary);">
+                        Any trader from another mod that buys items is considered too.
+                    </MudText>
+
+                    <MudSwitch @bind-Value="Config.Traders.IgnoreLocked"
+                               Label="Sell To Traders You Have Not Unlocked"
+                               Color="Color.Primary" />
+                    <MudText Typo="Typo.body2" Class="mb-3" Style="color: var(--mud-palette-text-secondary);">
+                        By default Ledger only deals with traders your character has unlocked.
+                    </MudText>
+
+                    <MudNumericField @bind-Value="Config.Traders.LoyaltyBonusPercentPerLevel"
+                                     Label="Loyalty Bonus (percent per level still to gain)"
+                                     HelperText="Favours traders you have further to go with. A trader's offer counts for this much more for every loyalty level you have not reached with them. It changes who gets the item, not what you are paid. 0 turns it off."
+                                     Variant="Variant.Outlined"
+                                     Immediate="true"
+                                     Min="0" Max="1000" Step="5" />
+
+                    <MudNumericField @bind-Value="Config.Traders.ReservedPercentPerLevel"
+                                     Label="Trader Reserve (percent per level still to gain)"
+                                     Disabled="@(!Config.Flea.Enabled)"
+                                     HelperText="Keeps a share of items away from the flea market for the trader that would buy them. This share of that trader's items is reserved for every loyalty level you have not reached with them, so flea sales grow step by step as the trader levels up. At 30, a trader three levels from max keeps 90% of their items. 0 turns it off."
+                                     Variant="Variant.Outlined"
+                                     Immediate="true"
+                                     Min="0" Max="100" Step="5" />
+                </MudStack>
+            </MudExpansionPanel>
+
+            @* Foreign Currency *@
+            <MudExpansionPanel Text="Foreign Currency" Expanded="true">
+                <MudStack Spacing="1" Class="pa-2">
+                    <MudSelect T="CurrencyValuation"
+                               @bind-Value="Config.Currency.Valuation"
+                               Label="Value Of Dollars And Euros When Comparing Offers"
+                               Variant="Variant.Outlined">
+                        <MudSelectItem Value="CurrencyValuation.GameRate">Game exchange rate (default)</MudSelectItem>
+                        <MudSelectItem Value="CurrencyValuation.PurchasePrice">What it costs to buy them from a trader</MudSelectItem>
+                    </MudSelect>
+                    <MudText Typo="Typo.body2" Class="mb-3" Style="color: var(--mud-palette-text-secondary);">
+                        Some traders pay in dollars or euros. The game rate treats that money at the rate the game itself converts it. The purchase price rates it higher, which suits you if you would otherwise buy that currency.
+                    </MudText>
+
+                    <MudSwitch @bind-Value="Config.Exchange.SellCurrency"
+                               Label="Ledger Sells Dollars And Euros"
+                               Color="Color.Primary" />
+                    <MudText Typo="Typo.body2" Class="mb-3" Style="color: var(--mud-palette-text-secondary);">
+                        Ledger stocks the cheapest dollar and euro offers of the other traders, at their price. The purchase counts toward the trader the offer comes from.
+                    </MudText>
+
+                    <MudSwitch @bind-Value="Config.Exchange.BuyCurrency"
+                               Label="Ledger Buys Dollars And Euros"
+                               Color="Color.Primary" />
+                    <MudText Typo="Typo.body2" Class="mb-3" Style="color: var(--mud-palette-text-secondary);">
+                        Sell dollars and euros to Ledger for roubles.
+                    </MudText>
+                    @if (Config.Exchange.BuyCurrency)
+                    {
+                        <MudNumericField @bind-Value="Config.Exchange.BuyRatePercent"
+                                         Label="Buy Rate (percent of the game exchange rate)"
+                                         HelperText="100 pays the full game exchange rate for each dollar or euro."
+                                         Variant="Variant.Outlined"
+                                         Immediate="true"
+                                         Min="1" Max="100" Step="5" />
+                    }
+                </MudStack>
+            </MudExpansionPanel>
+
+            @* Flea Market *@
+            <MudExpansionPanel Text="Flea Market" Expanded="true">
+                <MudStack Spacing="1" Class="pa-2">
+                    <MudSwitch @bind-Value="Config.Flea.Enabled"
+                               Label="Sell On The Flea Market When It Pays More"
+                               Color="Color.Primary" />
+                    <MudText Typo="Typo.body2" Class="mb-3" Style="color: var(--mud-palette-text-secondary);">
+                        The item sells at once at its flea market price. No listing is made and none of your offer slots are used. Items banned from the flea market, and containers that still hold items, always go to a trader.
+                    </MudText>
+
+                    @if (Config.Flea.Enabled)
+                    {
+                        <MudNumericField @bind-Value="Config.Flea.PercentileLow"
+                                         Label="Price Band Start (percentile)"
+                                         HelperText="Offers listed for the item are sorted from cheapest to dearest. The flea price is the average of the offers between the two percentiles."
+                                         Variant="Variant.Outlined"
+                                         Immediate="true"
+                                         Min="0" Max="100" Step="5" />
+                        <MudNumericField @bind-Value="Config.Flea.PercentileHigh"
+                                         Label="Price Band End (percentile)"
+                                         HelperText="40 to 60 prices the item in the middle of the market. A lower band sells cheaper, a higher band dearer."
+                                         Variant="Variant.Outlined"
+                                         Immediate="true"
+                                         Min="0" Max="100" Step="5" />
+
+                        <MudNumericField @bind-Value="Config.Flea.PricePercent"
+                                         Label="Flea Price Adjustment (percent of the band price)"
+                                         HelperText="A final adjustment to the band price. 100 leaves it unchanged."
+                                         Variant="Variant.Outlined"
+                                         Immediate="true"
+                                         Min="1" Max="200" Step="5" />
+
+                        <MudNumericField @bind-Value="Config.Flea.RequiredMarginPercent"
+                                         Label="Required Flea Margin (percent)"
+                                         HelperText="The flea market only gets an item when it pays this much more than the best trader offer, loyalty bonus included. 0 sends the item wherever pays more."
+                                         Variant="Variant.Outlined"
+                                         Immediate="true"
+                                         Min="0" Max="1000" Step="5" />
+
+                        <MudSwitch @bind-Value="Config.Flea.ApplyTax"
+                                   Label="Charge The Flea Market Fee"
+                                   Color="Color.Primary" />
+                        <MudText Typo="Typo.body2" Class="mb-3" Style="color: var(--mud-palette-text-secondary);">
+                            The usual listing fee is taken off the payout before it is compared with the traders.
+                        </MudText>
+
+                        <MudSwitch @bind-Value="Config.Flea.AddReputation"
+                                   Label="Flea Sales Raise Your Flea Market Reputation"
+                                   Color="Color.Primary" />
+                        <MudText Typo="Typo.body2" Class="mb-3" Style="color: var(--mud-palette-text-secondary);">
+                            Each flea sale adds reputation as a normal flea market sale would.
+                        </MudText>
+
+                        <MudSwitch @bind-Value="Config.Flea.IgnoreLevelRequirement"
+                                   Label="Ignore The Flea Market Level Requirement"
+                                   Color="Color.Primary" />
+                        <MudText Typo="Typo.body2" Style="color: var(--mud-palette-text-secondary);">
+                            By default flea sales start once your character can use the flea market.
+                        </MudText>
+                    }
+                </MudStack>
+            </MudExpansionPanel>
+
+        </MudExpansionPanels>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private ModConfig Config => ConfigService.Config;
+
+    private bool IsTraderUsed(string traderId, bool isFence, bool isModded)
+    {
+        if (isFence)
+        {
+            return true;
+        }
+
+        if (isModded && !Config.Traders.IncludeModded)
+        {
+            return false;
+        }
+
+        return !Config.Traders.Excluded.Contains(traderId, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private void SetTraderUsed(string traderId, bool used)
+    {
+        Config.Traders.Excluded.RemoveAll(id => string.Equals(id, traderId, StringComparison.OrdinalIgnoreCase));
+        if (!used)
+        {
+            Config.Traders.Excluded.Add(traderId);
+        }
+    }
+
+    private static string TraderLabel(SPTarkov.Server.Core.Models.Eft.Common.Tables.TraderBase traderBase, bool isFence, bool isModded)
+    {
+        var name = LedgerTrader.GetDisplayName(traderBase);
+        if (isFence)
+        {
+            return $"{name} (always used, the buyer of last resort)";
+        }
+
+        return isModded ? $"{name} (from another mod)" : name;
+    }
+}
