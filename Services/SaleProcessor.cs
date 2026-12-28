@@ -51,14 +51,10 @@ public class SaleProcessor(
     public ItemEventRouterResponse Sell(PmcData pmcData, ProcessSellTradeRequestData request, MongoId sessionId)
     {
         var output = eventOutputHolder.GetOutput(sessionId);
-        var routes = QuoteAll(pmcData, request);
+        var routes = QuoteAll(pmcData, request, out var refusal);
         if (routes is null)
         {
-            return httpResponseUtil.AppendErrorToOutput(
-                output,
-                "Attempted transaction with items missing from the stash",
-                BackendErrorCodes.ItemsMissingFromStash
-            );
+            return httpResponseUtil.AppendErrorToOutput(output, refusal, BackendErrorCodes.ItemsMissingFromStash);
         }
 
         foreach (
@@ -96,14 +92,22 @@ public class SaleProcessor(
         return output;
     }
 
-    private List<SaleRoute>? QuoteAll(PmcData pmcData, ProcessSellTradeRequestData request)
+    private List<SaleRoute>? QuoteAll(PmcData pmcData, ProcessSellTradeRequestData request, out string refusal)
     {
+        refusal = "Attempted transaction with items missing from the stash";
         List<SaleRoute> routes = [];
         HashSet<MongoId> soldItemIds = [];
         var inventoryItems = pmcData.Inventory?.Items ?? [];
 
         foreach (var soldItem in request.Items ?? [])
         {
+            if (SaleQuoter.HoldsStoredItems(pmcData, soldItem.Id))
+            {
+                logger.Warning($"[Ledger] Unable to sell item {soldItem.Id}, it still holds other items.");
+                refusal = "Ledger does not buy containers that still hold items. Empty the container first.";
+                return null;
+            }
+
             var route = saleQuoter.Quote(pmcData, soldItem.Id);
             if (route is null)
             {

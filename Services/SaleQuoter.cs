@@ -35,11 +35,11 @@ public class SaleQuoter(
     private const string CartridgeSlot = "cartridges";
     private const double MaxFleaFeePercent = 95;
 
-    /// <summary>Get the destination and payout for an inventory item, or null when the item is missing.</summary>
+    /// <summary>Get the destination and payout for an inventory item, or null when it is missing or holds items.</summary>
     public SaleRoute? Quote(PmcData pmcData, MongoId itemId)
     {
         var items = pmcData.Inventory?.Items?.GetItemWithChildren(itemId) ?? [];
-        if (items.Count == 0)
+        if (items.Count == 0 || HoldsStoredItems(pmcData, items[0], items))
         {
             return null;
         }
@@ -56,9 +56,7 @@ public class SaleQuoter(
 
         var best = QuoteBestTrader(pmcData, root, handbookValue);
         var fleaFeePercent = GetFleaFeePercent(best);
-        var flea = IsReservedForTrader(root, best)
-            ? null
-            : QuoteFlea(pmcData, root, items, HoldsStoredItems(pmcData, root, items), fleaFeePercent);
+        var flea = IsReservedForTrader(root, best) ? null : QuoteFlea(pmcData, root, items, fleaFeePercent);
         var fleaMargin = 1 + configService.Config.Flea.RequiredMarginPercent / 100d;
         if (flea is not null && (best is null || flea.RoubleValue > best.Preference * fleaMargin))
         {
@@ -247,10 +245,10 @@ public class SaleQuoter(
             && traderInfo.Unlocked == true;
     }
 
-    private SaleRoute? QuoteFlea(PmcData pmcData, Item root, List<Item> items, bool holdsStoredItems, double feePercent)
+    private SaleRoute? QuoteFlea(PmcData pmcData, Item root, List<Item> items, double feePercent)
     {
         var config = configService.Config.Flea;
-        if (!config.Enabled || holdsStoredItems || !CanUseFlea(pmcData) || !CanSellOnFlea(root, items))
+        if (!config.Enabled || !CanUseFlea(pmcData) || !CanSellOnFlea(root, items))
         {
             return null;
         }
@@ -299,6 +297,14 @@ public class SaleQuoter(
             FleaPrice = price,
             Tax = tax,
         };
+    }
+
+    /// <summary>Check whether an inventory item holds items other than its own attachments and loaded rounds.</summary>
+    public static bool HoldsStoredItems(PmcData pmcData, MongoId itemId)
+    {
+        var items = pmcData.Inventory?.Items?.GetItemWithChildren(itemId) ?? [];
+
+        return items.Count > 0 && HoldsStoredItems(pmcData, items[0], items);
     }
 
     private static bool HoldsStoredItems(PmcData pmcData, Item root, List<Item> items)

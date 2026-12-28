@@ -11,7 +11,8 @@ Ledger is a trader who keeps no stock of his own. Sell him anything and he passe
 - When the flea market pays more than every trader (after its fee), the item sells there at once. No listing is made and none of your offer slots are used.
 - Flea market sales are priced in the middle of the market (the 40th to 60th percentile of the offers listed for the item), not at the best offer.
 - Ledger keeps a 2.5% fee from each sale. The trader he sells to still counts the full amount toward your loyalty.
-- Items banned from the flea market, and containers that still hold items, always go to a trader. Fence is the buyer of last resort.
+- Items banned from the flea market always go to a trader. Fence is the buyer of last resort.
+- Containers that still hold items cannot be sold. Empty a backpack, rig or case first. Weapons with attachments, loaded magazines and ammo boxes sell as one item.
 - Currency exchange: Ledger stocks the cheapest dollar and euro offers of the other traders, and buys dollars and euros for roubles.
 - Traders added by other mods are considered too.
 - Every price and decision is worked out on the server.
