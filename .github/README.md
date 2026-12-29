@@ -4,6 +4,8 @@ This is a mod for [Single Player Tarkov](https://www.sp-tarkov.com/).
 
 Ledger is a trader who keeps no stock of his own. Sell him anything and he passes each item on to whoever pays the most for it: another trader, or a buyer on the flea market.
 
+Ledger is loosely based on the mod [The Broker](https://github.com/nightingale262/spt-aki-broker-trader), created by Nightingale.
+
 ## Features:
 
 - Sell everything in one place. Each item goes to the trader that pays the most for it.
