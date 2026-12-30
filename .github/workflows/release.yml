@@ -1,0 +1,64 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          VERSION=${GITHUB_REF#refs/tags/v}
+          if [[ "$VERSION" == *-* ]]; then
+            echo "prerelease=true" >> $GITHUB_OUTPUT
+          else
+            echo "prerelease=false" >> $GITHUB_OUTPUT
+          fi
+          echo "version=${VERSION}" >> $GITHUB_OUTPUT
+          echo "Version: ${VERSION}"
+
+      - name: Check the mod version matches the tag
+        run: |
+          TAG_CORE=$(echo "${{ steps.version.outputs.version }}" | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+')
+          CLIENT=$(grep -oP 'BepInPlugin\("[^"]+",\s*"[^"]+",\s*"\K[^"]+' Client/LedgerPlugin.cs)
+          SERVER=$(grep -oP 'Version Version \{ get; init; \} = new\("\K[^"]+' Ledger.cs)
+          echo "Tag: ${TAG_CORE}, client plugin: ${CLIENT}, server mod: ${SERVER}"
+          if [ "$CLIENT" != "$TAG_CORE" ] || [ "$SERVER" != "$TAG_CORE" ]; then
+            echo "::error::The client plugin and server mod versions must match the release tag."
+            exit 1
+          fi
+
+      - name: Build the server mod and client plugin
+        run: |
+          dotnet build Ledger.csproj -c Release
+          dotnet build Client/Ledger.csproj -c Release
+
+      - name: Package the release archive
+        run: |
+          SERVER="stage/SPT_Runtime/user/mods/Refringe-Ledger"
+          CLIENT="stage/BepInEx/plugins/Ledger"
+          mkdir -p "$SERVER" "$CLIENT" release
+          cp bin/Release/Ledger.dll config.json "$SERVER/"
+          cp -r wwwroot data "$SERVER/"
+          cp Client/bin/Release/Ledger.dll "$CLIENT/"
+          (cd stage && zip -r -9 "../release/Ledger-${{ steps.version.outputs.version }}.zip" .)
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: ./release/Ledger-${{ steps.version.outputs.version }}.zip
+          generate_release_notes: true
+          prerelease: ${{ steps.version.outputs.prerelease == 'true' }}
