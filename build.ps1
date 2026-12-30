@@ -42,7 +42,7 @@ if ($errors.Count -gt 0) {
 $Version = $ClientVersion
 $ZipName = "Ledger-${Version}.zip"
 $ZipPath = Join-Path $ScriptDir $ZipName
-$ClientStaging = Join-Path $StagingDir 'BepInEx\plugins\Ledger'
+$ClientStaging = Join-Path $StagingDir 'BepInEx\plugins\Refringe-Ledger'
 $ServerStaging = Join-Path $StagingDir 'SPT_Runtime\user\mods\Refringe-Ledger'
 
 Write-Host "Building Ledger v${Version}..."

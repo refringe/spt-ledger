@@ -25,7 +25,7 @@
   <Target Name="CopyToGame" AfterTargets="Build" Condition="Exists('$(GameDir)BepInEx\plugins')">
     <Copy
       SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb"
-      DestinationFolder="$(GameDir)BepInEx\plugins\$(TargetName)"
+      DestinationFolder="$(GameDir)BepInEx\plugins\Refringe-$(TargetName)"
     />
   </Target>
 </Project>

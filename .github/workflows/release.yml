@@ -49,7 +49,7 @@ jobs:
       - name: Package the release archive
         run: |
           SERVER="stage/SPT_Runtime/user/mods/Refringe-Ledger"
-          CLIENT="stage/BepInEx/plugins/Ledger"
+          CLIENT="stage/BepInEx/plugins/Refringe-Ledger"
           mkdir -p "$SERVER" "$CLIENT" release
           cp bin/Release/Ledger.dll config.json "$SERVER/"
           cp -r wwwroot data "$SERVER/"
